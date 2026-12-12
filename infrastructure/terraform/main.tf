@@ -123,6 +123,13 @@ resource "azurerm_postgresql_flexible_server_database" "app_db" {
   charset   = "utf8"
 }
 
+resource "azurerm_postgresql_flexible_server_firewall_rule" "allow_azure_services" {
+  name             = "AllowAzureServices"
+  server_id        = azurerm_postgresql_flexible_server.main.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
 resource "azurerm_redis_cache" "main" {
   name                 = "redis-${local.prefix}-quvaqa"
   location             = azurerm_resource_group.main.location
@@ -133,6 +140,25 @@ resource "azurerm_redis_cache" "main" {
   non_ssl_port_enabled = false
   minimum_tls_version  = "1.2"
   tags                 = local.tags
+}
+
+resource "azurerm_user_assigned_identity" "apps" {
+  name                = "id-${local.prefix}-apps"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  tags                = local.tags
+}
+
+resource "azurerm_role_assignment" "acr_pull" {
+  scope                = azurerm_container_registry.main.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_user_assigned_identity.apps.principal_id
+}
+
+resource "azurerm_role_assignment" "kv_secrets_user" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.apps.principal_id
 }
 
 resource "azurerm_container_app_environment" "main" {
@@ -151,7 +177,13 @@ resource "azurerm_container_app" "api" {
   tags                         = local.tags
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.apps.id]
+  }
+
+  registry {
+    server   = azurerm_container_registry.main.login_server
+    identity = azurerm_user_assigned_identity.apps.id
   }
 
   template {
@@ -160,13 +192,17 @@ resource "azurerm_container_app" "api" {
 
     container {
       name   = "cmp-api"
-      image  = "${azurerm_container_registry.main.login_server}/cmp-api:${var.image_tag}"
+      image  = var.use_bootstrap_image ? "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest" : "${azurerm_container_registry.main.login_server}/cmp-api:${var.image_tag}"
       cpu    = 0.5
       memory = "1Gi"
 
       env {
         name  = "NODE_ENV"
         value = var.environment == "production" ? "production" : "staging"
+      }
+      env {
+        name  = "DATA_STORE"
+        value = "prisma"
       }
       env {
         name  = "ENABLE_LIVE_PAYMENTS"
@@ -176,28 +212,101 @@ resource "azurerm_container_app" "api" {
         name  = "APPLICATIONINSIGHTS_CONNECTION_STRING"
         value = azurerm_application_insights.main.connection_string
       }
-
-      liveness_probe {
-        transport = "HTTP"
-        port      = 4000
-        path      = "/api/v1/health"
-      }
-      readiness_probe {
-        transport = "HTTP"
-        port      = 4000
-        path      = "/api/v1/health/ready"
-      }
     }
   }
 
   ingress {
     external_enabled = true
-    target_port      = 4000
+    target_port      = var.use_bootstrap_image ? 80 : 4000
     traffic_weight {
       percentage      = 100
       latest_revision = true
     }
   }
+
+  depends_on = [azurerm_role_assignment.acr_pull]
+}
+
+resource "azurerm_container_app" "web" {
+  name                         = "ca-${local.prefix}-web"
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  resource_group_name          = azurerm_resource_group.main.name
+  revision_mode                = "Single"
+  tags                         = local.tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.apps.id]
+  }
+
+  registry {
+    server   = azurerm_container_registry.main.login_server
+    identity = azurerm_user_assigned_identity.apps.id
+  }
+
+  template {
+    min_replicas = var.environment == "production" ? 2 : 1
+    max_replicas = var.environment == "production" ? 6 : 2
+
+    container {
+      name   = "cmp-web"
+      image  = var.use_bootstrap_image ? "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest" : "${azurerm_container_registry.main.login_server}/cmp-web:${var.image_tag}"
+      cpu    = 0.5
+      memory = "1Gi"
+    }
+  }
+
+  ingress {
+    external_enabled = true
+    target_port      = var.use_bootstrap_image ? 80 : 3000
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+
+  depends_on = [azurerm_role_assignment.acr_pull]
+}
+
+resource "azurerm_container_app" "admin" {
+  name                         = "ca-${local.prefix}-admin"
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  resource_group_name          = azurerm_resource_group.main.name
+  revision_mode                = "Single"
+  tags                         = local.tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.apps.id]
+  }
+
+  registry {
+    server   = azurerm_container_registry.main.login_server
+    identity = azurerm_user_assigned_identity.apps.id
+  }
+
+  template {
+    min_replicas = 1
+    max_replicas = 2
+
+    container {
+      name   = "cmp-admin"
+      image  = var.use_bootstrap_image ? "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest" : "${azurerm_container_registry.main.login_server}/cmp-admin:${var.image_tag}"
+      cpu    = 0.5
+      memory = "1Gi"
+    }
+  }
+
+  ingress {
+    external_enabled = true
+    target_port      = var.use_bootstrap_image ? 80 : 3001
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+
+  depends_on = [azurerm_role_assignment.acr_pull]
 }
 
 resource "azurerm_cdn_frontdoor_profile" "main" {

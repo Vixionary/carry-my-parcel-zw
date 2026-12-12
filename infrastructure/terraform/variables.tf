@@ -44,6 +44,12 @@ variable "image_tag" {
   default = "latest"
 }
 
+variable "use_bootstrap_image" {
+  type        = bool
+  default     = false
+  description = "Set true on the very first apply before ACR images have been pushed, then re-apply with false once images exist in ACR."
+}
+
 variable "enable_live_payments" {
   type        = bool
   default     = false

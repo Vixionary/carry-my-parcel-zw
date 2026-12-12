@@ -10,8 +10,20 @@ output "api_fqdn" {
   value = azurerm_container_app.api.ingress[0].fqdn
 }
 
+output "web_fqdn" {
+  value = azurerm_container_app.web.ingress[0].fqdn
+}
+
+output "admin_fqdn" {
+  value = azurerm_container_app.admin.ingress[0].fqdn
+}
+
 output "postgres_fqdn" {
   value = azurerm_postgresql_flexible_server.main.fqdn
+}
+
+output "redis_hostname" {
+  value = azurerm_redis_cache.main.hostname
 }
 
 output "key_vault_uri" {
