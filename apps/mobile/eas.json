@@ -19,7 +19,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.carrymyparcel.co.zw/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://ca-cmpzw-staging-api.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io/api/v1"
       }
     },
     "production": {

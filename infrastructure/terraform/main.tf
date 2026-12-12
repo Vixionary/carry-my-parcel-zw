@@ -109,6 +109,10 @@ resource "azurerm_postgresql_flexible_server" "main" {
   geo_redundant_backup_enabled  = var.environment == "production"
   public_network_access_enabled = true
   tags                          = local.tags
+
+  lifecycle {
+    ignore_changes = [zone]
+  }
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "postgis" {
