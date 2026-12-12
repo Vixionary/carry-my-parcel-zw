@@ -131,16 +131,20 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "allow_azure_service
   end_ip_address   = "0.0.0.0"
 }
 
-resource "azurerm_redis_cache" "main" {
-  name                 = "redis-${local.prefix}-quvaqa"
-  location             = azurerm_resource_group.main.location
-  resource_group_name  = azurerm_resource_group.main.name
-  capacity             = var.redis_capacity
-  family               = "C"
-  sku_name             = var.redis_sku
-  non_ssl_port_enabled = false
-  minimum_tls_version  = "1.2"
-  tags                 = local.tags
+resource "azurerm_managed_redis" "main" {
+  name                      = "amr-${local.prefix}-quvaqa"
+  location                  = azurerm_resource_group.main.location
+  resource_group_name       = azurerm_resource_group.main.name
+  sku_name                  = var.redis_sku
+  high_availability_enabled = var.environment == "production"
+  tags                      = local.tags
+
+  default_database {
+    access_keys_authentication_enabled = true
+    client_protocol                    = "Encrypted"
+    clustering_policy                  = "NoCluster"
+    eviction_policy                    = "NoEviction"
+  }
 }
 
 resource "azurerm_user_assigned_identity" "apps" {

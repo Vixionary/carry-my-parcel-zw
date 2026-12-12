@@ -23,7 +23,7 @@ output "postgres_fqdn" {
 }
 
 output "redis_hostname" {
-  value = azurerm_redis_cache.main.hostname
+  value = azurerm_managed_redis.main.hostname
 }
 
 output "key_vault_uri" {
