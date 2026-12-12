@@ -1,0 +1,19 @@
+# Never copy local secrets, VCS, build caches, or node_modules into Docker/ACR builds
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.expo
+uploads
+logs
+*.log
+infrastructure/terraform/.terraform
+infrastructure/terraform/*.tfstate*
+infrastructure/terraform/*.tfplan
+apps/mobile
+docs
