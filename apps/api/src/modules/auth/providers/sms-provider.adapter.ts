@@ -49,17 +49,27 @@ export class SmsProviderService implements SmsProviderAdapter {
 
     const provider = this.providerName;
     const apiKey = process.env.SMS_API_KEY;
-    const senderId = process.env.SMS_SENDER_ID || 'CMPZW';
+    const senderId = (process.env.SMS_SENDER_ID || '').trim();
 
     if (provider === 'africastalking' && apiKey && process.env.SMS_USERNAME) {
       try {
-        const body = new URLSearchParams({
-          username: process.env.SMS_USERNAME,
+        const username = process.env.SMS_USERNAME.trim();
+        const isAtSandbox = username.toLowerCase() === 'sandbox';
+        const endpoint = isAtSandbox
+          ? 'https://api.sandbox.africastalking.com/version1/messaging'
+          : 'https://api.africastalking.com/version1/messaging';
+
+        const payload: Record<string, string> = {
+          username,
           to: params.toPhoneE164,
-          from: senderId,
           message: `Carry My Parcel ZW: Your verification code is ${params.code}. Expires in ${params.expiresMinutes} min. Do not share this code.`,
-        });
-        const res = await fetch('https://api.africastalking.com/version1/messaging', {
+        };
+        if (senderId && !isAtSandbox) {
+          payload.from = senderId;
+        }
+
+        const body = new URLSearchParams(payload);
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: {
             apiKey,
@@ -70,7 +80,18 @@ export class SmsProviderService implements SmsProviderAdapter {
           signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) throw new Error(`Africa's Talking HTTP ${res.status}`);
-        return { delivered: true, provider: 'africastalking', messageId: `at-${Date.now()}` };
+        const json = (await res.json().catch(() => ({}))) as {
+          SMSMessageData?: { Recipients?: Array<{ status?: string; messageId?: string }> };
+        };
+        const firstRecipient = json.SMSMessageData?.Recipients?.[0];
+        if (firstRecipient?.status && !/success|sent/i.test(firstRecipient.status)) {
+          throw new Error(`Africa's Talking recipient status: ${firstRecipient.status}`);
+        }
+        return {
+          delivered: true,
+          provider: isAtSandbox ? 'africastalking_sandbox' : 'africastalking',
+          messageId: firstRecipient?.messageId || `at-${Date.now()}`,
+        };
       } catch {
         throw new ServiceUnavailableException({
           code: 'SMS_PROVIDER_UNAVAILABLE',
