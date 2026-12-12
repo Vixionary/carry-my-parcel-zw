@@ -18,12 +18,13 @@
 - **Real-Time Courier Tracking Upgrade:** Complete (Reversible PostgreSQL migration adding `delivery_tracking_sessions` with single-active-session unique index, `delivery_location_history`, `tracking_sync_outbox`; `infrastructure/firebase/database.rules.json`; `FirebaseRealtimeService` custom token minting & `TrackingOutboxService`; `/auth/firebase-token` & `/deliveries/:id/tracking/*` & `/admin/tracking/active` endpoints with auto-stop on delivery completion/cancellation; Mobile foreground/background 5s GPS tracker with offline queue flush; Customer inDrive-style live Google Maps tracking UI with 9 states & `LIVE/DELAYED/UNSTABLE/UNAVAILABLE` badges; Admin multi-delivery live fleet tracking tab with filters & stale GPS alerts; full automated tracking test suite).
 
 ## Current / Pending Tasks (Awaiting External Credentials & Approvals)
-- **Local Git Initialization:** Install `git` CLI locally and push monorepo to QuvaQa's GitHub repository.
-- **Live Staging & Production Provisioning:** Run Terraform & GitHub Actions once Azure OIDC credentials and `.co.zw` domain registration are confirmed.
-- **External Integrations Activation:** Supply Mapbox/Google Maps, EcoCash/OneMoney/Card merchant APIs, Zimbabwe SMS gateway, Email domain, and Firebase FCM keys in Azure Key Vault.
-- **Mobile Store Releases:** Supply Expo EAS token, Google Play Console, and Apple Developer accounts for physical device staging tests and store submissions.
+- **Local Live Dev Stack (Verified Running):** Docker PostgreSQL 16 + PostGIS 3.4, Redis 7 + BullMQ, Firebase Admin SDK + US Realtime Database (`https://carry-my-parcel-zw-default-rtdb.firebaseio.com`), Google Routes API v2, and Google Maps Web API are live and verified on local API (`:4000`), Web (`:3000`), and Admin (`:3001`).
+- **GitHub & Expo EAS (Connected):** Monorepo pushed to `https://github.com/Vixionary/carry-my-parcel-zw`; Expo EAS project `@quvaqa/carry-my-parcel-zw` (`bb9bb264-47c5-45df-92f2-8d6c41cf90c5`) linked with Android Google Maps key configured.
+- **Live Email & SMS OTP Providers:** Add Resend (`EMAIL_PROVIDER=resend`, `EMAIL_API_KEY`) and Africa's Talking (`SMS_PROVIDER=africastalking`, `SMS_USERNAME`, `SMS_API_KEY`) credentials to `.env` / Azure Key Vault.
+- **Live Staging & Production Provisioning:** Install Azure CLI & Terraform locally (or run via GitHub Actions), provision Azure `southafricanorth` staging via `infrastructure/scripts/deploy-staging.ps1`, and verify `.co.zw` domain registration.
+- **Mobile Store Releases:** Verify staging Android APK on physical device, then supply Google Play Console & Apple Developer accounts for production store submissions.
 - **Legal & Regulatory Sign-Off (Phase 8 Gate):** Confirm POTRAZ courier licensing determination, Cyber & Data Protection Act registration, RBZ-compliant payment settlement, Goods-in-Transit insurance, and ZIMRA VAT clearance before setting `ENABLE_LIVE_PAYMENTS=true`.
 
 ## Known Issues / Notes
-- Local Docker Desktop daemon was not running during verification; all API integration & E2E tests ran cleanly against the compiled NestJS HTTP server with `DATA_STORE=memory`, and `prisma validate` + `prisma generate` passed cleanly against the PostgreSQL + PostGIS schema.
 - Next.js `output: 'standalone'` is gated behind `NEXT_OUTPUT_STANDALONE=true` (enabled inside Linux Dockerfiles) to prevent Windows non-admin symlink EPERM errors during local development builds.
+- Local `.env` and Firebase Admin SDK JSON keys are strictly git-ignored and must never be committed.

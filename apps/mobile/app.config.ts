@@ -1,27 +1,32 @@
-import baseConfig from './app.json';
+import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * Dynamic Expo config that injects restricted Android Google Maps API key
- * from environment / EAS secrets without ever committing API keys to Git.
+ * Dynamic Expo config that merges static app.json values with the restricted
+ * Android Google Maps API key from environment / EAS variables without
+ * ever committing API keys to Git.
  */
-export default () => {
+export default ({ config }: ConfigContext): ExpoConfig => {
   const androidMapsKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY || '';
-  const extra = baseConfig.expo.extra as Record<string, unknown>;
-  const existingEas = (extra?.eas as Record<string, unknown> | undefined) || {};
+  const existingExtra = (config.extra as Record<string, unknown> | undefined) || {};
+  const existingEas = (existingExtra.eas as Record<string, unknown> | undefined) || {};
   const easProjectId = process.env.EXPO_EAS_PROJECT_ID || existingEas.projectId;
+  const fallbackMapsKey = config.android?.config?.googleMaps?.apiKey;
 
   return {
-    ...baseConfig.expo,
+    ...config,
+    name: config.name ?? 'Carry My Parcel ZW',
+    slug: config.slug ?? 'carry-my-parcel-zw',
     android: {
-      ...baseConfig.expo.android,
+      ...config.android,
       config: {
+        ...config.android?.config,
         googleMaps: {
-          apiKey: androidMapsKey || baseConfig.expo.android.config.googleMaps.apiKey,
+          apiKey: androidMapsKey || fallbackMapsKey,
         },
       },
     },
     extra: {
-      ...extra,
+      ...existingExtra,
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
   };
