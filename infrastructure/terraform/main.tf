@@ -62,12 +62,12 @@ resource "azurerm_container_registry" "main" {
 }
 
 resource "azurerm_key_vault" "main" {
-  name                       = "kv-${local.prefix}-quvaqa"
+  name                       = "kv-cmpzw-${var.environment == "production" ? "prod" : "stg"}-quvaqa"
   location                   = azurerm_resource_group.main.location
   resource_group_name        = azurerm_resource_group.main.name
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   sku_name                   = "standard"
-  enable_rbac_authorization  = true
+  rbac_authorization_enabled = true
   purge_protection_enabled   = var.environment == "production"
   soft_delete_retention_days = 30
   tags                       = local.tags
@@ -310,6 +310,7 @@ resource "azurerm_container_app" "admin" {
 }
 
 resource "azurerm_cdn_frontdoor_profile" "main" {
+  count               = var.enable_front_door ? 1 : 0
   name                = "afd-${local.prefix}"
   resource_group_name = azurerm_resource_group.main.name
   sku_name            = "Standard_AzureFrontDoor"

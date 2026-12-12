@@ -50,6 +50,12 @@ variable "use_bootstrap_image" {
   description = "Set true on the very first apply before ACR images have been pushed, then re-apply with false once images exist in ACR."
 }
 
+variable "enable_front_door" {
+  type        = bool
+  default     = false
+  description = "Enable Azure Front Door CDN/WAF (recommended true for production custom domains; optional in staging)."
+}
+
 variable "enable_live_payments" {
   type        = bool
   default     = false
