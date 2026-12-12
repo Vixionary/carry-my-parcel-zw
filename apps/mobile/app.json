@@ -16,7 +16,9 @@
         "NSCameraUsageDescription": "Carry My Parcel ZW uses the camera to photograph parcels, verify vehicle documents, and capture delivery proof.",
         "NSLocationWhenInUseUsageDescription": "Carry My Parcel ZW uses your location to select pickup/delivery points and share live route progress with the parcel sender only during active deliveries.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Background location is requested ONLY while you are an active traveller carrying a picked-up parcel so senders can track arrival ETAs. Location sharing stops automatically upon delivery.",
-        "UIBackgroundModes": ["location"]
+        "UIBackgroundModes": [
+          "location"
+        ]
       }
     },
     "android": {
@@ -50,10 +52,14 @@
         }
       ]
     ],
+    "owner": "quvaqa",
     "extra": {
-      "owner": "QuvaQa Industries",
+      "company": "QuvaQa Industries",
+      "router": {
+        "origin": false
+      },
       "eas": {
-        "projectId": "REPLACE_WITH_EXPO_EAS_PROJECT_ID"
+        "projectId": "bb9bb264-47c5-45df-92f2-8d6c41cf90c5"
       }
     }
   }
