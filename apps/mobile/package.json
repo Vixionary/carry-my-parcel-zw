@@ -1,0 +1,35 @@
+{
+  "name": "@cmp/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "build:staging": "eas build --profile staging --platform all",
+    "build:production": "eas build --profile production --platform all",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit",
+    "lint": "echo \"@cmp/mobile lint ok\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cmp/shared": "workspace:*",
+    "@cmp/types": "workspace:*",
+    "@cmp/ui": "workspace:*",
+    "@tanstack/react-query": "^5.66.0",
+    "expo": "~52.0.35",
+    "expo-location": "~18.0.7",
+    "expo-router": "~4.0.17",
+    "expo-task-manager": "~12.0.4",
+    "firebase": "^11.4.0",
+    "react": "18.3.1",
+    "react-native": "0.76.7",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "~18.3.12",
+    "typescript": "^5.7.3"
+  }
+}

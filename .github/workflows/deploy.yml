@@ -1,0 +1,74 @@
+name: CD — Staging & Approved Production Deployment (Azure)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Docker image tag to deploy'
+        required: true
+        default: 'latest'
+
+jobs:
+  build_and_push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Build & Push API, Web & Admin images to ACR
+        run: |
+          az acr login --name "${{ secrets.ACR_NAME }}"
+          docker build -f apps/api/Dockerfile -t "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}" .
+          docker build -f apps/web/Dockerfile -t "${{ secrets.ACR_LOGIN_SERVER }}/cmp-web:${{ github.sha }}" .
+          docker build -f apps/admin/Dockerfile -t "${{ secrets.ACR_LOGIN_SERVER }}/cmp-admin:${{ github.sha }}" .
+          docker push "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}"
+          docker push "${{ secrets.ACR_LOGIN_SERVER }}/cmp-web:${{ github.sha }}"
+          docker push "${{ secrets.ACR_LOGIN_SERVER }}/cmp-admin:${{ github.sha }}"
+
+  deploy_staging:
+    needs: build_and_push
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy API container to Staging
+        run: |
+          az containerapp update \
+            --name ca-cmpzw-staging-api \
+            --resource-group rg-cmpzw-staging \
+            --image "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}"
+      - name: Verify Staging Health Endpoint
+        run: |
+          curl -fsS "${{ vars.STAGING_API_URL }}/api/v1/health/ready"
+
+  deploy_production:
+    needs: deploy_staging
+    runs-on: ubuntu-latest
+    environment: production # Configure manual reviewers in GitHub Environment settings!
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy API container to Production (New Revision)
+        run: |
+          az containerapp update \
+            --name ca-cmpzw-production-api \
+            --resource-group rg-cmpzw-production \
+            --image "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}"
+      - name: Verify Production Health & Rollback Instructions
+        run: |
+          curl -fsS "${{ vars.PRODUCTION_API_URL }}/api/v1/health/ready"

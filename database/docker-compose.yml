@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: cmp_zw_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cmp_dev
+      POSTGRES_PASSWORD: cmp_dev_password
+      POSTGRES_DB: carry_my_parcel_zw
+    ports:
+      - "5432:5432"
+    volumes:
+      - cmp_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cmp_dev -d carry_my_parcel_zw"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: cmp_zw_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - cmp_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: cmp_zw_azurite
+    restart: unless-stopped
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
+    volumes:
+      - cmp_azurite_data:/data
+
+volumes:
+  cmp_pg_data:
+  cmp_redis_data:
+  cmp_azurite_data:

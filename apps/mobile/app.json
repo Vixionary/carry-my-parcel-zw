@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Carry My Parcel ZW",
+    "slug": "carry-my-parcel-zw",
+    "scheme": "carrymyparcelzw",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0B6E4F"
+    },
+    "ios": {
+      "bundleIdentifier": "zw.co.carrymyparcel.app",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Carry My Parcel ZW uses the camera to photograph parcels, verify vehicle documents, and capture delivery proof.",
+        "NSLocationWhenInUseUsageDescription": "Carry My Parcel ZW uses your location to select pickup/delivery points and share live route progress with the parcel sender only during active deliveries.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Background location is requested ONLY while you are an active traveller carrying a picked-up parcel so senders can track arrival ETAs. Location sharing stops automatically upon delivery.",
+        "UIBackgroundModes": ["location"]
+      }
+    },
+    "android": {
+      "package": "zw.co.carrymyparcel.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B6E4F"
+      },
+      "config": {
+        "googleMaps": {
+          "apiKey": "REPLACE_WITH_RESTRICTED_ANDROID_GOOGLE_MAPS_KEY"
+        }
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Carry My Parcel ZW to share live courier location only during active parcel deliveries.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
+    ],
+    "extra": {
+      "owner": "QuvaQa Industries",
+      "eas": {
+        "projectId": "REPLACE_WITH_EXPO_EAS_PROJECT_ID"
+      }
+    }
+  }
+}

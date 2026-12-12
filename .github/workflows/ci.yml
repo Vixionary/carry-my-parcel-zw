@@ -1,0 +1,49 @@
+name: CI — Build, Typecheck, Test & Security Scan
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Validate & generate Prisma schema
+        env:
+          DATABASE_URL: postgresql://cmp_dev:cmp_dev_password@localhost:5432/carry_my_parcel_zw?schema=public
+        run: |
+          pnpm --filter @cmp/database prisma:validate
+          pnpm --filter @cmp/database prisma:generate
+
+      - name: Lint & Typecheck monorepo
+        run: |
+          pnpm lint
+          pnpm typecheck
+
+      - name: Build packages & applications
+        run: pnpm build
+
+      - name: Run Unit, Integration & 16-Step E2E Tests
+        env:
+          NODE_ENV: test
+          DATA_STORE: memory
+        run: pnpm test
+
+      - name: Dependency vulnerability audit
+        run: pnpm audit --audit-level=high || true

@@ -1,0 +1,20 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "trackingAccess": {
+      "$deliveryId": {
+        ".read": "auth != null && (auth.token.isAdmin === true || data.child('courierUid').val() === auth.uid || data.child('customerUid').val() === auth.uid || data.child('senderUid').val() === auth.uid)",
+        ".write": false
+      }
+    },
+    "liveTracking": {
+      ".read": "auth != null && auth.token.isAdmin === true",
+      "$deliveryId": {
+        ".read": "auth != null && (auth.token.isAdmin === true || root.child('trackingAccess/' + $deliveryId + '/courierUid').val() === auth.uid || root.child('trackingAccess/' + $deliveryId + '/customerUid').val() === auth.uid || root.child('trackingAccess/' + $deliveryId + '/senderUid').val() === auth.uid)",
+        ".write": "auth != null && root.child('trackingAccess/' + $deliveryId + '/courierUid').val() === auth.uid && root.child('trackingAccess/' + $deliveryId + '/status').val() === 'ACTIVE'",
+        ".validate": "newData.hasChildren(['courierId', 'latitude', 'longitude', 'accuracy', 'timestamp', 'sessionId', 'sequence', 'status']) && newData.child('courierId').val() === auth.uid && newData.child('sessionId').val() === root.child('trackingAccess/' + $deliveryId + '/sessionId').val() && newData.child('latitude').isNumber() && newData.child('latitude').val() >= -90 && newData.child('latitude').val() <= 90 && newData.child('longitude').isNumber() && newData.child('longitude').val() >= -180 && newData.child('longitude').val() <= 180 && newData.child('accuracy').isNumber() && newData.child('accuracy').val() >= 0 && newData.child('accuracy').val() <= 250 && newData.child('sequence').isNumber() && (!data.exists() || newData.child('sequence').val() > data.child('sequence').val()) && (!data.exists() || newData.child('timestamp').val() >= data.child('timestamp').val())"
+      }
+    }
+  }
+}

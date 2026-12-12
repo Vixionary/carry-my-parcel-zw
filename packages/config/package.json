@@ -1,0 +1,11 @@
+{
+  "name": "@cmp/config",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"@cmp/config ready\"",
+    "typecheck": "echo \"@cmp/config ready\"",
+    "lint": "echo \"@cmp/config ready\"",
+    "test": "echo \"@cmp/config no unit tests\""
+  }
+}

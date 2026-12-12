@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER COMMIT)
+.env
+.env.local
+.env.development.local
+.env.staging.local
+.env.production.local
+*.pem
+*.key
+*.keystore
+*.jks
+*.p12
+
+# Local storage & logs
+uploads/
+logs/
+*.log
+coverage/
+
+# Terraform state
+infrastructure/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
