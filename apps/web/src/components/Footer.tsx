@@ -6,8 +6,17 @@ export function Footer() {
       <div className="container">
         <div className="grid-4" style={{ marginBottom: 36 }}>
           <div>
-            <div style={{ color: '#fff', fontWeight: 800, fontSize: '1.1rem', marginBottom: 8 }}>
-              Carry My Parcel ZW
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <img
+                src="/logo.png"
+                alt="Carry My Parcel ZW logo"
+                width={42}
+                height={42}
+                style={{ width: 42, height: 42, borderRadius: 10, background: '#fff', padding: 2, objectFit: 'contain' }}
+              />
+              <div style={{ color: '#fff', fontWeight: 800, fontSize: '1.1rem' }}>
+                Carry My Parcel ZW
+              </div>
             </div>
             <p style={{ fontSize: '0.86rem', lineHeight: 1.6, margin: 0 }}>
               Your Journey. Their Delivery. Peer-to-peer, route-based parcel logistics for Zimbabwe and

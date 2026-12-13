@@ -146,8 +146,14 @@ export default function AdminDashboardPage() {
     return (
       <main style={{ maxWidth: 440, margin: '80px auto', padding: 20 }}>
         <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            <Shield size={26} color="#0B6E4F" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <img
+              src="/logo.png"
+              alt="Carry My Parcel ZW"
+              width={48}
+              height={48}
+              style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'contain' }}
+            />
             <div>
               <h1 style={{ margin: 0, fontSize: '1.25rem' }}>Carry My Parcel ZW Admin</h1>
               <div style={{ fontSize: '0.8rem', color: '#64748B' }}>QuvaQa Industries · RBAC + Audit Logged</div>
@@ -169,8 +175,17 @@ export default function AdminDashboardPage() {
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       {/* Sidebar */}
       <aside style={{ width: 240, background: '#0F172A', color: '#E2E8F0', padding: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: 16, color: '#fff' }}>
-          CMP ZW <span style={{ color: '#E09F3E' }}>ADMIN</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+          <img
+            src="/logo.png"
+            alt="Carry My Parcel ZW"
+            width={36}
+            height={36}
+            style={{ width: 36, height: 36, borderRadius: 8, background: '#fff', padding: 2, objectFit: 'contain' }}
+          />
+          <div style={{ fontWeight: 800, fontSize: '1.02rem', color: '#fff' }}>
+            CMP ZW <span style={{ color: '#E09F3E' }}>ADMIN</span>
+          </div>
         </div>
         {[
           { id: 'overview', label: 'Overview & Pilot KPIs', icon: BarChart3 },

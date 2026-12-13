@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -138,8 +139,11 @@ export default function MobileHomeScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={styles.brandTitle}>{BRAND_TOKENS.name}</Text>
-          <Text style={styles.tagline}>{BRAND_TOKENS.tagline}</Text>
+          <View style={styles.brandHeader}>
+            <Image source={require('../assets/icon.png')} style={styles.authLogo} resizeMode="contain" />
+            <Text style={styles.brandTitle}>{BRAND_TOKENS.name}</Text>
+            <Text style={styles.tagline}>{BRAND_TOKENS.tagline}</Text>
+          </View>
           <View style={styles.card}>
             <View style={[styles.modeRow, { marginBottom: 14 }]}>
               <TouchableOpacity
@@ -226,9 +230,12 @@ export default function MobileHomeScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.heading}>Hi, {userName}</Text>
-            <Text style={styles.subtext}>Harare ↔ Bulawayo Pilot Corridor</Text>
+          <View style={styles.homeBrandRow}>
+            <Image source={require('../assets/icon.png')} style={styles.headerLogo} resizeMode="contain" />
+            <View>
+              <Text style={styles.heading}>Hi, {userName}</Text>
+              <Text style={styles.subtext}>Harare ↔ Bulawayo Pilot Corridor</Text>
+            </View>
           </View>
           <TouchableOpacity onPress={clearSession}>
             <Text style={styles.linkText}>Sign Out</Text>
@@ -377,6 +384,10 @@ export default function MobileHomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   scroll: { padding: 18, gap: 14 },
+  brandHeader: { alignItems: 'center', marginBottom: 6 },
+  authLogo: { width: 96, height: 96, borderRadius: 20, marginBottom: 8 },
+  homeBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerLogo: { width: 42, height: 42, borderRadius: 10 },
   brandTitle: { fontSize: 26, fontWeight: '800', color: '#0B6E4F' },
   tagline: { fontSize: 14, color: '#475569', marginBottom: 12 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' },

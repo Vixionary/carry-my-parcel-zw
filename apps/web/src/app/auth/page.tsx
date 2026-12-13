@@ -204,6 +204,18 @@ export default function AuthPage() {
       <Navbar />
       <main className="container" style={{ maxWidth: 580, paddingTop: 42, paddingBottom: 56 }}>
         <div className="card">
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 18 }}>
+            <img
+              src="/logo.png"
+              alt="Carry My Parcel ZW"
+              width={76}
+              height={76}
+              style={{ width: 76, height: 76, borderRadius: 16, objectFit: 'contain', marginBottom: 6 }}
+            />
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Your Journey. Their Delivery.
+            </div>
+          </div>
           {step === 'form' && (
             <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
               <button
