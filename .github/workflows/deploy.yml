@@ -3,72 +3,107 @@ name: CD — Staging & Approved Production Deployment (Azure)
 on:
   workflow_dispatch:
     inputs:
-      image_tag:
-        description: 'Docker image tag to deploy'
+      deploy_target:
+        description: 'Deploy target (staging or staging_and_production)'
         required: true
-        default: 'latest'
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - staging_and_production
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  STAGING_RG: rg-cmpzw-staging
+  STAGING_ACR_NAME: acrcmpzwstagingquvaqa
+  STAGING_ACR_LOGIN: acrcmpzwstagingquvaqa.azurecr.io
+  STAGING_API_BASE: https://ca-cmpzw-staging-api.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io
+  STAGING_WEB_BASE: https://ca-cmpzw-staging-web.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io
+  STAGING_ADMIN_BASE: https://ca-cmpzw-staging-admin.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io
 
 jobs:
-  build_and_push:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Azure Login (OIDC)
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Build & Push API, Web & Admin images to ACR
-        run: |
-          az acr login --name "${{ secrets.ACR_NAME }}"
-          docker build -f apps/api/Dockerfile -t "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}" .
-          docker build -f apps/web/Dockerfile -t "${{ secrets.ACR_LOGIN_SERVER }}/cmp-web:${{ github.sha }}" .
-          docker build -f apps/admin/Dockerfile -t "${{ secrets.ACR_LOGIN_SERVER }}/cmp-admin:${{ github.sha }}" .
-          docker push "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}"
-          docker push "${{ secrets.ACR_LOGIN_SERVER }}/cmp-web:${{ github.sha }}"
-          docker push "${{ secrets.ACR_LOGIN_SERVER }}/cmp-admin:${{ github.sha }}"
-
-  deploy_staging:
-    needs: build_and_push
+  build_and_deploy_staging:
     runs-on: ubuntu-latest
     environment: staging
     steps:
       - uses: actions/checkout@v4
-      - name: Azure Login
+
+      - name: Azure Login (Passwordless OIDC)
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Deploy API container to Staging
+
+      - name: Build & Push API, Web & Admin images to Azure Container Registry
         run: |
-          az containerapp update \
-            --name ca-cmpzw-staging-api \
-            --resource-group rg-cmpzw-staging \
-            --image "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}"
-      - name: Verify Staging Health Endpoint
+          az acr login --name "${{ env.STAGING_ACR_NAME }}"
+          TAG="sha-${GITHUB_SHA::10}"
+
+          docker build --platform linux/amd64 -f apps/api/Dockerfile \
+            -t "${{ env.STAGING_ACR_LOGIN }}/cmp-api:${TAG}" .
+          docker push "${{ env.STAGING_ACR_LOGIN }}/cmp-api:${TAG}"
+
+          docker build --platform linux/amd64 -f apps/web/Dockerfile \
+            --build-arg NEXT_PUBLIC_API_URL="${{ env.STAGING_API_BASE }}/api/v1" \
+            --build-arg NEXT_PUBLIC_WS_URL="${{ env.STAGING_API_BASE }}" \
+            --build-arg NEXT_PUBLIC_GOOGLE_MAPS_WEB_API_KEY="${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_WEB_API_KEY }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_DATABASE_URL="${{ secrets.NEXT_PUBLIC_FIREBASE_DATABASE_URL }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}" \
+            -t "${{ env.STAGING_ACR_LOGIN }}/cmp-web:${TAG}" .
+          docker push "${{ env.STAGING_ACR_LOGIN }}/cmp-web:${TAG}"
+
+          docker build --platform linux/amd64 -f apps/admin/Dockerfile \
+            --build-arg NEXT_PUBLIC_API_URL="${{ env.STAGING_API_BASE }}/api/v1" \
+            --build-arg NEXT_PUBLIC_WS_URL="${{ env.STAGING_API_BASE }}" \
+            --build-arg NEXT_PUBLIC_GOOGLE_MAPS_WEB_API_KEY="${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_WEB_API_KEY }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_DATABASE_URL="${{ secrets.NEXT_PUBLIC_FIREBASE_DATABASE_URL }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}" \
+            -t "${{ env.STAGING_ACR_LOGIN }}/cmp-admin:${TAG}" .
+          docker push "${{ env.STAGING_ACR_LOGIN }}/cmp-admin:${TAG}"
+
+      - name: Deploy Staging Container Apps Revisions
         run: |
-          curl -fsS "${{ vars.STAGING_API_URL }}/api/v1/health/ready"
+          TAG="sha-${GITHUB_SHA::10}"
+          az containerapp update -g "${{ env.STAGING_RG }}" -n ca-cmpzw-staging-api --image "${{ env.STAGING_ACR_LOGIN }}/cmp-api:${TAG}"
+          az containerapp ingress traffic set -g "${{ env.STAGING_RG }}" -n ca-cmpzw-staging-api --revision-weight latest=100
+          az containerapp update -g "${{ env.STAGING_RG }}" -n ca-cmpzw-staging-web --image "${{ env.STAGING_ACR_LOGIN }}/cmp-web:${TAG}"
+          az containerapp update -g "${{ env.STAGING_RG }}" -n ca-cmpzw-staging-admin --image "${{ env.STAGING_ACR_LOGIN }}/cmp-admin:${TAG}"
+
+      - name: Verify Live Staging Health Endpoints
+        run: |
+          curl -fsS "${{ env.STAGING_API_BASE }}/api/v1/health/ready"
+          curl -fsSI "${{ env.STAGING_WEB_BASE }}/"
+          curl -fsSI "${{ env.STAGING_ADMIN_BASE }}/"
 
   deploy_production:
-    needs: deploy_staging
+    if: ${{ github.event.inputs.deploy_target == 'staging_and_production' }}
+    needs: build_and_deploy_staging
     runs-on: ubuntu-latest
-    environment: production # Configure manual reviewers in GitHub Environment settings!
+    environment: production # Require manual approvers in GitHub Environment settings!
     steps:
       - uses: actions/checkout@v4
-      - name: Azure Login
+      - name: Azure Login (Passwordless OIDC)
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Deploy API container to Production (New Revision)
+      - name: Deploy API, Web & Admin to Production
         run: |
-          az containerapp update \
-            --name ca-cmpzw-production-api \
-            --resource-group rg-cmpzw-production \
-            --image "${{ secrets.ACR_LOGIN_SERVER }}/cmp-api:${{ github.sha }}"
-      - name: Verify Production Health & Rollback Instructions
+          TAG="sha-${GITHUB_SHA::10}"
+          az containerapp update -g rg-cmpzw-production -n ca-cmpzw-production-api --image "${{ secrets.PROD_ACR_LOGIN_SERVER }}/cmp-api:${TAG}"
+          az containerapp update -g rg-cmpzw-production -n ca-cmpzw-production-web --image "${{ secrets.PROD_ACR_LOGIN_SERVER }}/cmp-web:${TAG}"
+          az containerapp update -g rg-cmpzw-production -n ca-cmpzw-production-admin --image "${{ secrets.PROD_ACR_LOGIN_SERVER }}/cmp-admin:${TAG}"
+      - name: Verify Production Health
         run: |
           curl -fsS "${{ vars.PRODUCTION_API_URL }}/api/v1/health/ready"
