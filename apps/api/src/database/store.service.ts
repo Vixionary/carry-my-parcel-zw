@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import crypto from 'node:crypto';
+import { PrismaService } from './prisma.service';
+import { PrismaPersistenceService } from './prisma-sync.service';
 import {
   AccountStatus,
   BookingStatus,
@@ -558,8 +560,55 @@ export interface AuditLogEntity {
   createdAt: string;
 }
 
+const DURABLE_STATE_SETTING_KEY = 'MARKETPLACE_DURABLE_STATE_V1';
+
+export interface MarketplaceDurableSnapshot {
+  version: number;
+  savedAt: string;
+  users: Array<[string, UserEntity]>;
+  sessions: Array<[string, SessionEntity]>;
+  refreshTokens: Array<[string, RefreshTokenEntity]>;
+  accountOtps: AccountOtpEntity[];
+  verificationChecks: Array<[string, VerificationCheckEntity]>;
+  vehicles: Array<[string, VehicleEntity]>;
+  businesses: Array<[string, BusinessEntity]>;
+  businessMembers: Array<[string, BusinessMemberEntity]>;
+  businessInvitations: Array<[string, BusinessInvitationEntity]>;
+  categories: Array<[string, ParcelCategoryEntity]>;
+  prohibitedItems: Array<[string, ProhibitedItemEntity]>;
+  trips: Array<[string, TripEntity]>;
+  capacityReservations: Array<[string, CapacityReservationEntity]>;
+  parcels: Array<[string, ParcelEntity]>;
+  bookings: Array<[string, BookingEntity]>;
+  bookingHistory: BookingHistoryEntity[];
+  pickupConfirmations: Array<[string, OtpConfirmationEntity]>;
+  deliveryConfirmations: Array<[string, OtpConfirmationEntity]>;
+  pricingRules: Array<[string, PricingRuleConfig]>;
+  payments: Array<[string, PaymentEntity]>;
+  paymentWebhooks: Array<[string, PaymentWebhookEntity]>;
+  refunds: Array<[string, RefundEntity]>;
+  payouts: Array<[string, PayoutEntity]>;
+  ledgerEntries: LedgerEntryEntity[];
+  trackingEvents: TrackingEventEntity[];
+  trackingSessions: Array<[string, DeliveryTrackingSessionEntity]>;
+  locationHistory: DeliveryLocationHistoryEntity[];
+  trackingOutbox: TrackingSyncOutboxEntity[];
+  routeCache: Array<[string, CachedTrackingRouteEntity]>;
+  notifications: NotificationEntity[];
+  notificationPreferences: Array<[string, NotificationPreferenceEntity]>;
+  conversations: Array<[string, ConversationEntity]>;
+  messages: MessageEntity[];
+  reviews: ReviewEntity[];
+  disputes: Array<[string, DisputeEntity]>;
+  supportTickets: Array<[string, SupportTicketEntity]>;
+  incidentReports: Array<[string, IncidentReportEntity]>;
+  auditLogs: AuditLogEntity[];
+  idempotencyCache: Array<[string, unknown]>;
+  matchingWeights: MatchingWeights;
+}
+
 @Injectable()
-export class MarketplaceStoreService {
+export class MarketplaceStoreService implements OnModuleDestroy {
   readonly users = new Map<string, UserEntity>();
   readonly sessions = new Map<string, SessionEntity>();
   readonly refreshTokens = new Map<string, RefreshTokenEntity>();
@@ -605,8 +654,289 @@ export class MarketplaceStoreService {
   /** Per-trip async mutex preventing concurrent capacity overbooking */
   private readonly tripLocks = new Map<string, Promise<void>>();
 
-  constructor() {
+  /** Serializes PostgreSQL snapshot commits so concurrent requests never race */
+  private persistChain: Promise<void> = Promise.resolve();
+  private lastRelationalSyncCount = {
+    users: 0,
+    vehicles: 0,
+    trips: 0,
+    parcels: 0,
+    bookings: 0,
+    ledger: 0,
+    audits: 0,
+  };
+
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly prismaSync?: PrismaPersistenceService,
+  ) {
     this.seedCoreReferenceData();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.persistToDatabase().catch(() => undefined);
+  }
+
+  serializeSnapshot(): MarketplaceDurableSnapshot {
+    const idempEntries = Array.from(this.idempotencyCache.entries()).slice(-1000);
+    const trimmedLocations = this.locationHistory.slice(-5000);
+    const trimmedEvents = this.trackingEvents.slice(-5000);
+
+    return {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      users: Array.from(this.users.entries()),
+      sessions: Array.from(this.sessions.entries()),
+      refreshTokens: Array.from(this.refreshTokens.entries()),
+      accountOtps: this.accountOtps.slice(-1000),
+      verificationChecks: Array.from(this.verificationChecks.entries()),
+      vehicles: Array.from(this.vehicles.entries()),
+      businesses: Array.from(this.businesses.entries()),
+      businessMembers: Array.from(this.businessMembers.entries()),
+      businessInvitations: Array.from(this.businessInvitations.entries()),
+      categories: Array.from(this.categories.entries()),
+      prohibitedItems: Array.from(this.prohibitedItems.entries()),
+      trips: Array.from(this.trips.entries()),
+      capacityReservations: Array.from(this.capacityReservations.entries()),
+      parcels: Array.from(this.parcels.entries()),
+      bookings: Array.from(this.bookings.entries()),
+      bookingHistory: this.bookingHistory,
+      pickupConfirmations: Array.from(this.pickupConfirmations.entries()),
+      deliveryConfirmations: Array.from(this.deliveryConfirmations.entries()),
+      pricingRules: Array.from(this.pricingRules.entries()),
+      payments: Array.from(this.payments.entries()),
+      paymentWebhooks: Array.from(this.paymentWebhooks.entries()),
+      refunds: Array.from(this.refunds.entries()),
+      payouts: Array.from(this.payouts.entries()),
+      ledgerEntries: this.ledgerEntries,
+      trackingEvents: trimmedEvents,
+      trackingSessions: Array.from(this.trackingSessions.entries()),
+      locationHistory: trimmedLocations,
+      trackingOutbox: this.trackingOutbox.slice(-1000),
+      routeCache: Array.from(this.routeCache.entries()).slice(-500),
+      notifications: this.notifications.slice(-2000),
+      notificationPreferences: Array.from(this.notificationPreferences.entries()),
+      conversations: Array.from(this.conversations.entries()),
+      messages: this.messages.slice(-5000),
+      reviews: this.reviews,
+      disputes: Array.from(this.disputes.entries()),
+      supportTickets: Array.from(this.supportTickets.entries()),
+      incidentReports: Array.from(this.incidentReports.entries()),
+      auditLogs: this.auditLogs.slice(-5000),
+      idempotencyCache: idempEntries,
+      matchingWeights: { ...this.matchingWeights },
+    };
+  }
+
+  hydrateFromSnapshot(snap: Partial<MarketplaceDurableSnapshot>): void {
+    const loadMap = <V>(target: Map<string, V>, entries?: Array<[string, V]>) => {
+      if (!Array.isArray(entries)) return;
+      target.clear();
+      for (const [k, v] of entries) target.set(k, v);
+    };
+    const loadArr = <V>(target: V[], items?: V[]) => {
+      if (!Array.isArray(items)) return;
+      target.length = 0;
+      target.push(...items);
+    };
+
+    loadMap(this.users, snap.users);
+    loadMap(this.sessions, snap.sessions);
+    loadMap(this.refreshTokens, snap.refreshTokens);
+    loadArr(this.accountOtps, snap.accountOtps);
+    loadMap(this.verificationChecks, snap.verificationChecks);
+    loadMap(this.vehicles, snap.vehicles);
+    loadMap(this.businesses, snap.businesses);
+    loadMap(this.businessMembers, snap.businessMembers);
+    loadMap(this.businessInvitations, snap.businessInvitations);
+    loadMap(this.categories, snap.categories);
+    loadMap(this.prohibitedItems, snap.prohibitedItems);
+    loadMap(this.trips, snap.trips);
+    loadMap(this.capacityReservations, snap.capacityReservations);
+    loadMap(this.parcels, snap.parcels);
+    loadMap(this.bookings, snap.bookings);
+    loadArr(this.bookingHistory, snap.bookingHistory);
+    loadMap(this.pickupConfirmations, snap.pickupConfirmations);
+    loadMap(this.deliveryConfirmations, snap.deliveryConfirmations);
+    loadMap(this.pricingRules, snap.pricingRules);
+    loadMap(this.payments, snap.payments);
+    loadMap(this.paymentWebhooks, snap.paymentWebhooks);
+    loadMap(this.refunds, snap.refunds);
+    loadMap(this.payouts, snap.payouts);
+    loadArr(this.ledgerEntries, snap.ledgerEntries);
+    loadArr(this.trackingEvents, snap.trackingEvents);
+    loadMap(this.trackingSessions, snap.trackingSessions);
+    loadArr(this.locationHistory, snap.locationHistory);
+    loadArr(this.trackingOutbox, snap.trackingOutbox);
+    loadMap(this.routeCache, snap.routeCache);
+    loadArr(this.notifications, snap.notifications);
+    loadMap(this.notificationPreferences, snap.notificationPreferences);
+    loadMap(this.conversations, snap.conversations);
+    loadArr(this.messages, snap.messages);
+    loadArr(this.reviews, snap.reviews);
+    loadMap(this.disputes, snap.disputes);
+    loadMap(this.supportTickets, snap.supportTickets);
+    loadMap(this.incidentReports, snap.incidentReports);
+    loadArr(this.auditLogs, snap.auditLogs);
+    loadMap(this.idempotencyCache, snap.idempotencyCache);
+    if (snap.matchingWeights) {
+      this.matchingWeights = { ...DEFAULT_MATCHING_WEIGHTS, ...snap.matchingWeights };
+    }
+    this.seedCoreReferenceData();
+  }
+
+  /**
+   * Hydrates live state from PostgreSQL on startup:
+   * 1. Restores the latest durable state snapshot from `system_settings`.
+   * 2. Reconciles any relational rows created by `prisma db seed` (e.g. staging admin/test accounts & vehicles)
+   *    so seeded PostgreSQL accounts work immediately on staging & production deploys.
+   */
+  async hydrateFromDatabase(): Promise<{
+    hydratedFrom: 'snapshot' | 'relational_seed' | 'memory';
+    usersCount: number;
+  }> {
+    if (!this.prisma?.isConnected) {
+      return { hydratedFrom: 'memory', usersCount: this.users.size };
+    }
+
+    let hydratedFrom: 'snapshot' | 'relational_seed' | 'memory' = 'relational_seed';
+    let needsPersist = false;
+
+    try {
+      const existing = await this.prisma.systemSetting.findUnique({
+        where: { key: DURABLE_STATE_SETTING_KEY },
+      });
+      if (existing?.valueJson && typeof existing.valueJson === 'object') {
+        this.hydrateFromSnapshot(existing.valueJson as Partial<MarketplaceDurableSnapshot>);
+        hydratedFrom = 'snapshot';
+      }
+
+      // Reconcile relational users & vehicles seeded via `prisma db seed`
+      const dbUsers = await this.prisma.user.findMany({
+        include: {
+          userRoles: { include: { role: true } },
+          vehicles: true,
+        },
+      });
+
+      const knownEmails = new Set(Array.from(this.users.values()).map((u) => u.email.toLowerCase()));
+      for (const u of dbUsers) {
+        if (!this.users.has(u.id) && !knownEmails.has(u.email.toLowerCase())) {
+          const roleNames = u.userRoles
+            .map((r) => r.role.name as PlatformRole)
+            .filter((name) => Object.values(PlatformRole).includes(name));
+          const roles = roleNames.length > 0 ? roleNames : [PlatformRole.USER];
+          const isTraveller = roles.includes(PlatformRole.TRAVELLER);
+
+          this.users.set(u.id, {
+            id: u.id,
+            email: u.email,
+            phoneE164: u.phoneE164,
+            passwordHash: u.passwordHash,
+            firstName: u.firstName,
+            lastName: u.lastName,
+            avatarUrl: u.avatarUrl ?? undefined,
+            preferredCurrency: u.preferredCurrency === 'ZiG' ? 'ZiG' : 'USD',
+            phoneVerified: u.phoneVerified,
+            emailVerified: u.emailVerified,
+            phoneVerifiedAt: u.phoneVerifiedAt?.toISOString(),
+            emailVerifiedAt: u.emailVerifiedAt?.toISOString(),
+            accountStatus: (u.accountStatus as AccountStatus) || AccountStatus.ACTIVE,
+            accountIntent: isTraveller ? 'BOTH' : 'SENDER',
+            travellerStatus: (u.travellerStatus as VerificationStatus) || VerificationStatus.UNSUBMITTED,
+            roles,
+            isSuspended: u.isSuspended,
+            suspensionReason: u.suspensionReason ?? undefined,
+            mfaEnabled: u.mfaEnabled,
+            mfaSecretEncrypted: u.mfaSecretEncrypted ?? undefined,
+            ratingAvg: Number(u.ratingAvg ?? 0),
+            ratingCount: u.ratingCount ?? 0,
+            createdAt: u.createdAt.toISOString(),
+            updatedAt: u.updatedAt.toISOString(),
+          });
+          knownEmails.add(u.email.toLowerCase());
+          needsPersist = true;
+        }
+
+        for (const v of u.vehicles) {
+          if (!this.vehicles.has(v.id)) {
+            this.vehicles.set(v.id, {
+              id: v.id,
+              ownerId: v.ownerId,
+              make: v.make,
+              model: v.model,
+              year: v.year,
+              color: v.color,
+              vehicleType: v.vehicleType,
+              registrationNumber: v.registrationNumber,
+              maxWeightKg: Number(v.maxWeightKg),
+              maxVolumeCm3: Number(v.maxVolumeCm3),
+              isOwnerAuthorized: v.isOwnerAuthorized,
+              insuranceExpiresAt: v.insuranceExpiresAt?.toISOString(),
+              roadworthyExpiresAt: v.roadworthyExpiresAt?.toISOString(),
+              verificationStatus: (v.verificationStatus as VerificationStatus) || VerificationStatus.PENDING,
+              isActive: v.isActive,
+              documents: [],
+              verificationHistory: [],
+              createdAt: v.createdAt.toISOString(),
+            });
+            needsPersist = true;
+          }
+        }
+      }
+
+      if (needsPersist) {
+        await this.persistToDatabase();
+      }
+    } catch (err) {
+      console.warn('[MarketplaceStoreService] PostgreSQL hydration warning:', err instanceof Error ? err.message : err);
+    }
+
+    return { hydratedFrom, usersCount: this.users.size };
+  }
+
+  /**
+   * Durably commits current marketplace state to PostgreSQL (`system_settings` snapshot +
+   * best-effort relational mirror for users/vehicles/audit logs).
+   */
+  async persistToDatabase(): Promise<void> {
+    if (!this.prisma?.isConnected) return;
+
+    const run = async () => {
+      const snapshot = this.serializeSnapshot();
+      await this.prisma!.systemSetting.upsert({
+        where: { key: DURABLE_STATE_SETTING_KEY },
+        update: {
+          valueJson: snapshot as never,
+          description: 'Carry My Parcel ZW durable marketplace state (PostgreSQL restart-safe)',
+        },
+        create: {
+          key: DURABLE_STATE_SETTING_KEY,
+          valueJson: snapshot as never,
+          description: 'Carry My Parcel ZW durable marketplace state (PostgreSQL restart-safe)',
+        },
+      });
+
+      // Best-effort relational write-through for core tables (so BI/SQL queries see live entities too)
+      if (this.prismaSync?.isActive) {
+        if (this.users.size !== this.lastRelationalSyncCount.users) {
+          for (const user of this.users.values()) {
+            await this.prismaSync.upsertUser(user).catch(() => undefined);
+          }
+          this.lastRelationalSyncCount.users = this.users.size;
+        }
+        if (this.vehicles.size !== this.lastRelationalSyncCount.vehicles) {
+          for (const vehicle of this.vehicles.values()) {
+            await this.prismaSync.upsertVehicle(vehicle).catch(() => undefined);
+          }
+          this.lastRelationalSyncCount.vehicles = this.vehicles.size;
+        }
+      }
+    };
+
+    const next = this.persistChain.then(run, run);
+    this.persistChain = next.catch(() => undefined);
+    await next;
   }
 
   seedCoreReferenceData(): void {

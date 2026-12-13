@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import crypto from 'node:crypto';
 import { AccountStatus, PlatformRole, TripStatus, VerificationStatus } from '@cmp/types';
@@ -6,6 +7,7 @@ import { ZIMBABWE_HUBS } from '@cmp/shared';
 import { loadConfig } from './config/env';
 import { CryptoService } from './common/crypto.service';
 import { JwtAuthGuard } from './common/auth.guard';
+import { StatePersistenceInterceptor } from './common/persistence.interceptor';
 import { PrismaService } from './database/prisma.service';
 import { PrismaPersistenceService } from './database/prisma-sync.service';
 import { MarketplaceStoreService } from './database/store.service';
@@ -83,6 +85,10 @@ import { HealthController } from './modules/health/health.controller';
     PrismaService,
     PrismaPersistenceService,
     MarketplaceStoreService,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: StatePersistenceInterceptor,
+    },
     QueueService,
     StorageService,
     NotificationDispatcherService,
@@ -113,10 +119,19 @@ export class AppModule implements OnModuleInit {
     private readonly crypto: CryptoService,
   ) {}
 
-  onModuleInit() {
-    // Seed clearly-labelled local development fixtures ONLY when NODE_ENV === 'development'
+  async onModuleInit() {
+    // 1. Hydrate durable marketplace state + relational seeded users from PostgreSQL when connected
+    const hydrated = await this.store.hydrateFromDatabase();
+    if (hydrated.hydratedFrom !== 'memory') {
+      console.log(
+        `[AppModule] Hydrated durable state from PostgreSQL (${hydrated.hydratedFrom}, users=${hydrated.usersCount}).`,
+      );
+    }
+
+    // 2. Seed clearly-labelled local development fixtures ONLY when NODE_ENV === 'development'
     if (this.cfg.nodeEnv === 'development' && this.store.users.size === 0) {
       this.seedDevCorridorData();
+      await this.store.persistToDatabase().catch(() => undefined);
     }
   }
 
