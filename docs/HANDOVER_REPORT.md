@@ -1,89 +1,104 @@
-# Carry My Parcel ZW — Engineering Handover Report
+# Carry My Parcel ZW — Engineering Handover & Launch Readiness Report
 
 > **Product:** Carry My Parcel ZW (*Your Journey. Their Delivery.*)  
 > **Owner:** QuvaQa Industries · **Engineering:** QuvaQa Technologies  
-> **Date:** 2026-12-12  
+> **Repository:** https://github.com/Vixionary/carry-my-parcel-zw  
+> **Expo EAS Project:** `@quvaqa/carry-my-parcel-zw` (`bb9bb264-47c5-45df-92f2-8d6c41cf90c5`)  
+> **Last Updated:** 2026-12-13  
 
 ---
 
 ## 1. Executive Summary
 
-Carry My Parcel ZW has been engineered, built, and verified across its complete monorepo: backend modular monolith API (NestJS + TypeScript + Swagger/OpenAPI + Socket.IO WebSockets + Prisma/PostGIS), Public Website + Sender/Traveller Workspace + Business Portal (Next.js 15 PWA), Dedicated Administration Console (Next.js 15 RBAC), Unified Mobile App (React Native + Expo Router for Android & iOS), Microsoft Azure Infrastructure-as-Code (Terraform + Bicep), and GitHub Actions CI/CD pipelines.
+Carry My Parcel ZW is engineered, branded, tested, and deployed live in **Microsoft Azure Staging (`southafricanorth` — Johannesburg)** across Web, Admin, Backend API, PostgreSQL 16 + PostGIS 3.6, Azure Managed Redis, Azure Key Vault, Firebase Realtime Database, Google Maps & Routes API v2, Resend Email OTPs, Africa's Talking Live Zimbabwe SMS OTPs, and a signed branded **Android Staging APK** via Expo EAS.
 
-All 10 workspace projects compile, pass strict TypeScript checks, and pass all automated domain unit tests and full 16-step end-to-end marketplace lifecycle integration tests.
-
----
-
-## 2. Features Completed
-
-### Core Architecture & Database
-- Complete 46-table normalized PostgreSQL 16 + PostGIS Prisma schema (`database/prisma/schema.prisma`) with UUID primary keys, UTC timestamps, PostGIS `geography(Point/LineString, 4326)` columns, GIST spatial index SQL migration, and idempotent Zimbabwe pilot corridor seed script (`database/prisma/seed.ts`).
-- Local development container stack (`database/docker-compose.yml`: PostgreSQL 16 + PostGIS 3.4, Redis 7, Azurite).
-
-### Backend Modular Monolith (`apps/api`, `/api/v1` + Swagger `/api/docs`)
-- **Authentication & Security:** Dual-role user registration with Zimbabwe E.164 phone normalization (`+2637...`), `scrypt` memory-hard password hashing, JWT access tokens, refresh token rotation with automatic token-family replay revocation, Phone OTP verification, TOTP MFA for privileged admin accounts, RBAC guards, Helmet headers, CORS, rate limiting, and AES-256-GCM encryption for sensitive fields.
-- **Vehicles & Traveller KYC:** Identity/Driving Licence submission, vehicle registration & document uploads (registration book, insurance, roadworthiness, owner authorization), and compliance verification history.
-- **Route-Aware Marketplace Engine (`packages/shared` + `apps/api`):**
-  - Mechanism 1 (Instant Matching), Mechanism 2 (Open Parcel Requests with proactive notifications), and Mechanism 3 (Open Journey Listings).
-  - Hard constraints filter (prohibited items, self-booking, traveller/vehicle verification, category support, directionality, capacity, detour caps) + configurable weighted ranking (35% route compatibility, 25% detour, 15% time, 15% capacity, 10% category).
-  - **Multi-Parcel Journey Sequencing:** Automatically sequences stops across multiple parcels on one trip (e.g., Harare → Chegutu → Kadoma → Kwekwe → Gweru → Bulawayo), reuses capacity freed at earlier dropoffs, and enforces aggregate detour limits.
-- **Configurable Hybrid Pricing Engine:** Calculates suggested delivery price from distance, actual vs volumetric weight, detour, urgency, demand, category multiplier, and business discounts, with configurable min/max caps, traveller counter-offers, sender price approval, and commission splits.
-- **Strict 18-State Booking Lifecycle:** Backend-enforced state transitions, immutable `booking_status_history`, and per-trip locked transactional capacity reservations preventing concurrent overbooking.
-- **Hashed Pickup & Delivery OTPs + Fallback Evidence:** CSPRNG 6-digit OTPs stored exclusively as salted `HMAC-SHA256` hashes with expiry, 5-attempt lockout, single-use invalidation, audit logs, and approved alternative delivery proof flow.
-- **Payments Abstraction & Immutable Ledger:** Provider adapter registry (`SANDBOX`, `ECOCASH`, `ONEMONEY`, `INNBUCKS`, `VISA`, `MASTERCARD`, `BANK_TRANSFER`), idempotency keys, HMAC-verified idempotent webhooks, duplicate-event protection, refunds, traveller earnings & payouts, and `ENABLE_LIVE_PAYMENTS=false` regulatory safety gate.
-- **Business Portal API:** Business registration, 6-role RBAC (`OWNER`, `ADMIN`, `OPERATIONS_MANAGER`, `DISPATCH_OFFICER`, `FINANCE_OFFICER`, `READ_ONLY`), employee invitations, Bulk CSV parcel import with prohibited-items screening, and expenditure/invoice summaries.
-- **Tracking, Communication, Trust & Admin:** Privacy-scoped GPS tracking (active only during picked-up/in-transit states, denied to unrelated users), multi-channel notifications, masked in-app messaging, reviews, disputes (freezes payout), support tickets, incident reports, RBAC admin governance, immutable audit logs, and real-time pilot corridor analytics.
-
-### Client Applications
-- **Public Website, Sender/Traveller Workspace & Business Portal (`apps/web`):** Responsive Next.js 15 App Router app with live Route Price Estimator, Harare–Bulawayo pilot corridor showcase, Auth + Phone OTP flow, dual-role Sender/Traveller mode switcher, full booking/payment/OTP workflow, multi-employee Business Portal with Bulk CSV import, and PWA manifest.
-- **Dedicated Administration Console (`apps/admin`):** Next.js 15 RBAC dashboard for KPIs, pilot targets vs actuals, KYC/vehicle/business verification queues, financial ledger viewer, live pricing rule updates, and audit logs.
-- **Unified Android & iOS Mobile App (`apps/mobile`):** React Native + Expo Router + Zustand + TanStack Query with retry/backoff networking, dual Sender/Traveller mode, OTP verification, privacy-compliant location disclosures, and EAS staging/production build profiles (`app.json`, `eas.json`).
-
-### Cloud Infrastructure & CI/CD
-- **Microsoft Azure IaC:** Complete Terraform (`infrastructure/terraform/`) and Bicep (`infrastructure/bicep/main.bicep`) templates targeting `southafricanorth` (fallback `westeurope`) with staging & production tfvars.
-- **CI/CD:** GitHub Actions CI (`ci.yml`) and Staging → Approved Production CD (`deploy.yml`) + Dockerfiles for API, Web, and Admin.
+Live payments remain strictly gated (`ENABLE_LIVE_PAYMENTS=false`) pending Phase 8 Zimbabwean legal, regulatory (POTRAZ / Cyber & Data Protection Act / RBZ-compliant payment settlement), Goods-in-Transit insurance, and live merchant approvals.
 
 ---
 
-## 3. Verification & Test Results
+## 2. Live Deployed Staging URLs & Artifacts
 
-| Verification Check | Scope | Result |
+| Application / Service | Live URL / Identifier | Verified Status |
 |---|---|---|
-| `prisma validate` | 46 normalized tables + PostGIS extensions | **PASS** |
-| `pnpm build` | All 10 monorepo workspaces (`api`, `web`, `admin`, `mobile`, `types`, `shared`, `ui`, `config`, `database`) | **PASS (0 errors)** |
-| `pnpm typecheck` | Strict TypeScript across all 10 workspaces | **PASS (0 errors)** |
-| `@cmp/shared` Unit Tests | Multi-parcel sequencing, capacity reuse, directionality, corridor matching, pricing, 18-state machine, prohibited items, ZW phone validation | **PASS (10/10 tests)** |
-| `@cmp/api` E2E Suite | Full 16-step marketplace lifecycle + concurrent booking race prevention + forged/duplicate webhooks + hashed OTP security + privacy tracking + Business bulk CSV + refresh token replay detection + admin RBAC & audit logs | **PASS (11/11 suites)** |
+| **Public Website, Sender/Traveller Workspace & Business Portal** | https://ca-cmpzw-staging-web.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io | `HTTP 200 OK` (Branded logo, favicon, PWA manifest, Google Maps, Firebase RTDB) |
+| **Administration Console (RBAC & Live Fleet Tracking)** | https://ca-cmpzw-staging-admin.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io | `HTTP 200 OK` (Branded logo, `SUPER_ADMIN` login verified) |
+| **Backend Modular Monolith API (`/api/v1`)** | https://ca-cmpzw-staging-api.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io/api/v1/health/ready | `HTTP 200 OK` (`dataStore: prisma`, PostgreSQL + Managed Redis connected) |
+| **OpenAPI / Swagger Documentation** | https://ca-cmpzw-staging-api.bluesmoke-c7b44698.southafricanorth.azurecontainerapps.io/api/docs | `HTTP 200 OK` |
+| **Branded Signed Android Staging APK** | https://expo.dev/artifacts/eas/BOySHKQpVyW2EZQSNUynkoIouFg3pkTu1CkSEHDgzec.apk | `FINISHED` (`zw.co.carrymyparcel.app`, v1.0.0, wired to live Azure API + Firebase RTDB + Google Maps) |
+| **Expo EAS Build & QR Page** | https://expo.dev/accounts/quvaqa/projects/carry-my-parcel-zw/builds/e1b87b53-dece-498c-ab31-5bb90c4b4788 | Internal distribution QR ready |
 
 ---
 
-## 4. Features Not Yet Executed Live & External Blockers
+## 3. Features Completed
 
-The following items are fully architected/coded and ready to execute, but require external accounts, credentials, or human/legal approvals not available in the local environment:
+### Core Backend & Database (`apps/api`, `database/`, `packages/*`)
+- **50-Table PostgreSQL 16 + PostGIS 3.6 Schema:** Normalized UUID schema with 4 PostGIS `GIST` spatial indexes (`locations.geom`, `trips.route_geom`, `tracking_events.geom`, `delivery_location_history.geom`), partial unique index `ux_delivery_tracking_sessions_one_active`, durable write-through state persistence (`StatePersistenceInterceptor` + `MarketplaceStoreService.hydrateFromDatabase()`), and verified Azure Container App hard-restart durability.
+- **Authentication, Dual-Role Onboarding & Dual Email/SMS OTP:** Single account operating as Sender, Traveller, or Both (`accountIntent`), `scrypt` password hashing, JWT access tokens, refresh token rotation + replay revocation, Admin TOTP MFA, RBAC, and swappable Dual Email (`Resend`) + Zimbabwe E.164 SMS (`Africa's Talking`) OTP verification with 5-minute expiry, 60-second resend cooldown, 5-attempt lockout, and zero plaintext OTP storage/logging.
+- **Route-Aware Marketplace Engine & Multi-Parcel Journeys:** Instant matching, open parcel requests, open journey listings, hard-constraint filtering (prohibited goods, verification, directionality, capacity, detour caps), configurable weighted scoring (`35/25/15/15/10`), multi-parcel stop sequencing & capacity reuse along `Harare → Chegutu → Kadoma → Kwekwe → Gweru → Bulawayo`, and per-trip concurrency locking.
+- **Hybrid Pricing, Payments Abstraction & Immutable Ledger:** Configurable pricing rules, traveller counter-offers within bounds, sender price approval, strict 18-state booking lifecycle, payment provider registry (`SANDBOX`, `ECOCASH`, `ONEMONEY`, `INNBUCKS`, `VISA`, `MASTERCARD`, `BANK_TRANSFER`), idempotency keys, HMAC-signed webhooks, immutable ledger entries, hashed Pickup/Delivery OTPs + fallback proof, refunds, and payouts.
+- **Real-Time Courier Tracking (inDrive-Style):** Backend Firebase custom-token minting, hardened Firebase RTDB security rules (`infrastructure/firebase/database.rules.json`), Google Routes API v2 ETA/polyline caching, Android foreground-service + background 5s GPS tracker with offline buffering, Customer live map with 9 tracking states & `LIVE/DELAYED/UNSTABLE/UNAVAILABLE` badges, Admin multi-delivery Live Fleet Tracking map, and automatic GPS termination upon delivery completion/cancellation.
+- **Business Portal & Admin Console:** Multi-employee 6-role Business RBAC, Bulk CSV parcel upload, expenditure summaries, Admin KPIs, KYC/vehicle/business verification queues, pricing management, financial ledger, and immutable audit logs.
+- **Brand Identity:** Official Carry My Parcel ZW logo, Android adaptive/splash icons, iOS app icon, Web/Admin favicons, and PWA manifest icons (`192×192`, `512×512`).
 
-| Item | Current State | Exact Action Required to Unblock |
+---
+
+## 4. Provisioned Azure Staging Infrastructure (`rg-cmpzw-staging` · `southafricanorth`)
+
+| Resource | Name | SKU / Configuration |
 |---|---|---|
-| **Local Git Commits** | Codebase & `.gitignore` ready; `git` CLI not installed in local PATH | Install Git for Windows, run `git init`, `git add .`, and push to QuvaQa's private repository. |
-| **Live PostgreSQL/PostGIS Container** | `database/docker-compose.yml` & migrations ready; Docker Desktop daemon is currently stopped | Start Docker Desktop, then run `pnpm db:up && pnpm db:migrate && pnpm db:seed`. |
-| **Azure Staging & Production Deployment** | Terraform, Bicep, Dockerfiles & GitHub Actions ready; no Azure subscription/OIDC credentials supplied | Provision Azure subscription, verify SKUs in `southafricanorth`, configure GitHub OIDC secrets, and run `terraform apply`. |
-| **Domain Registration (`carrymyparcel.co.zw`)** | Target subdomains documented (`carrymyparcel.co.zw`, `app.`, `admin.`, `api.`) | Verify `.co.zw` availability via a ZISPA-accredited registrar (alternatives: `carrymyparcel.zw`, `carrymyparcelzw.co.zw`, `carrymyparcel.africa`) and point DNS to Azure Front Door. |
-| **Live Zimbabwean Payment Gateways** | Provider interfaces & Sandbox adapter tested; `ENABLE_LIVE_PAYMENTS=false` | Complete EcoCash, OneMoney, InnBucks (subject to API availability) & Visa/Mastercard acquirer onboarding and set credentials in Azure Key Vault. |
-| **Live Maps, SMS, Email & Push** | Fallback corridor routing & console/DB notification adapters operational | Supply `MAPBOX_ACCESS_TOKEN` (or `GOOGLE_MAPS_API_KEY`), Zimbabwe SMS aggregator credentials, verified email domain, and Firebase FCM service account. |
-| **Mobile Store Builds & Submissions** | Expo EAS `staging` and `production` profiles configured | Enroll QuvaQa Industries in Expo EAS, Google Play Console, and Apple Developer Program; run `eas build` & physical device QA. |
-| **Legal, POTRAZ & Insurance Sign-Off** | Compliance checklist documented (`docs/EXTERNAL_SERVICES_AND_COMPLIANCE.md`) | Obtain Zimbabwean legal counsel confirmation on POTRAZ licensing, RBZ-compliant payment settlement, Cyber & Data Protection Act registration, Goods-in-Transit insurance, and ZIMRA VAT before enabling live money movement. |
+| **PostgreSQL Flexible Server** | `psql-cmpzw-staging-quvaqa` | PostgreSQL 16 + PostGIS 3.6, `B_Standard_B1ms`, 32 GB, 7-day backups |
+| **Azure Managed Redis** *(replaced retired Azure Cache for Redis)* | `amr-cmpzw-staging-quvaqa` | `Balanced_B0`, TLS port `10000`, `NoCluster`, `NoEviction` (BullMQ-ready) |
+| **Azure Container Apps** | `ca-cmpzw-staging-api`, `-web`, `-admin` | 0.5 vCPU / 1 GB each, User-Assigned Managed Identity `id-cmpzw-staging-apps` |
+| **Azure Container Registry** | `acrcmpzwstagingquvaqa` | Basic, `AcrPull` via Managed Identity (`cmp-api:staging-v2`, `cmp-web:staging-v2`, `cmp-admin:staging-v2`) |
+| **Azure Key Vault** | `kv-cmpzw-stg-quvaqa` | Standard, RBAC enabled, 15 staging secrets stored (zero secrets in Git) |
+| **Azure Blob Storage** | `stcmpzwstagingquvaqa` | Standard LRS, TLS 1.2, private containers `cmp-private-docs` & `cmp-public-media` |
+| **Observability & Alerts** | `law-cmpzw-staging`, `appi-cmpzw-staging`, `ag-cmpzw-staging-ops` | 30-day logs + App Insights + metric alerts (PostgreSQL CPU/storage, API restarts) |
+| **CI/CD OIDC Identity** | `github-actions-cmpzw-cd` (`71f9754b-2ae3-439b-bd4c-40b5a3ed4c4f`) | Passwordless federated OIDC for `Vixionary/carry-my-parcel-zw` (`main`, `staging`, `production`) |
 
 ---
 
-## 5. Estimated Recurring Cloud & Third-Party Costs
+## 5. Verification & Test Results
 
-- **Controlled Zimbabwean Pilot (Staging + Production, 100 travellers / 300–1,000 parcels/mo):** **\$345 – \$904 / month USD** (Azure Container Apps, PostgreSQL Flexible + PostGIS, Redis, Blob Storage, Front Door, App Insights, Mapbox, ZW SMS OTPs, Expo EAS).
-- **National Growth Scale (10,000+ parcels/mo):** **\$1,400 – \$2,800 / month USD** plus payment gateway transaction fees.
+| Verification Suite | Scope | Result |
+|---|---|---|
+| `prisma validate` & `prisma db push` | 50 tables + PostGIS 3.6 + 4 GIST spatial indexes + tracking partial unique index on Azure PostgreSQL | **PASS** |
+| `pnpm build` & `pnpm typecheck` | All 10 monorepo workspaces | **PASS (0 errors)** |
+| `@cmp/shared` Unit Tests | Multi-parcel sequencing, capacity reuse, directionality, pricing, 18-state machine, prohibited items, ZW E.164 phone | **PASS (10/10)** |
+| `@cmp/mobile` Unit Tests | Store, offline queue, courier GPS tracker accuracy & session guards | **PASS (3/3)** |
+| `@cmp/api` Automated E2E Suite | Marketplace 16-step lifecycle, Dual Email/SMS OTP security, Real-time tracking, PostgreSQL restart durability | **PASS (24/24)** |
+| **Live Azure Staging 16-Step UAT** | End-to-end Harare–Bulawayo journey & Harare–Gweru parcel (`BKG-ZW-798CD9B6`, score `96.92`, Google Routes `169.44 km`, Firebase `LIVE`, auto-stop `TERMINATED`, earnings `$18.44 USD`) | **PASS (16/16)** |
+| **Live Azure Container Hard-Restart Test** | Register user → hard-restart `ca-cmpzw-staging-api--0000002` → login after cold boot | **PASS (`survivedRestart: true`)** |
+| **Live Firebase RTDB Security Pen-Test** | Unauth read/write blocked, stranger blocked, sender spoof blocked, replay attack blocked, authorized read/write & admin fleet allowed | **PASS (10/10)** |
 
 ---
 
-## 6. Recommended Immediate Next Steps
+## 6. External Services Connected vs. Pending
 
-1. Install Git and push this monorepo to QuvaQa Technologies' version-controlled repository.
-2. Start Docker Desktop locally and run `pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`, then launch `pnpm dev:api`, `pnpm dev:web`, and `pnpm dev:admin` for stakeholder walkthroughs.
-3. Supply Azure OIDC credentials and deploy the **Staging** environment with Sandbox payments for closed internal QA along the Harare–Bulawayo route.
-4. Parallelize legal/regulatory clearance (POTRAZ, Data Protection registration, GIT insurance) and EcoCash/Paynow merchant onboarding prior to enabling `ENABLE_LIVE_PAYMENTS=true`.
+### Connected & Verified Live
+- **Microsoft Azure (`southafricanorth`)** — PostgreSQL 16 + PostGIS 3.6, Azure Managed Redis, Container Apps, ACR, Key Vault, Blob Storage, Monitor Alerts, OIDC App Registration.
+- **Firebase** — Admin SDK Custom Tokens, US Realtime Database (`carry-my-parcel-zw-default-rtdb.firebaseio.com`), hardened security rules deployed, Web & Mobile client SDKs verified.
+- **Google Maps Platform** — Web Maps JavaScript API, Android Maps SDK (baked into EAS APK), Google Routes API v2 (`HTTP 200 OK`).
+- **Resend Email** — Valid sending-only API key (`EMAIL_FROM=onboarding@resend.dev` until `carrymyparcel.co.zw` DNS verified).
+- **Africa's Talking Zimbabwe SMS** — Live app `carrymyparcelzw` authenticated (`HTTP 200`, initial test balance `USD 0.0768`).
+- **Expo EAS** — Linked `@quvaqa/carry-my-parcel-zw`, Expo-managed Android keystore, branded staging APK built.
+
+### Remaining External / Phase 8 Blockers Before Unrestricted Live Launch
+1. **Domain Registration & DNS (Section 26):** DNS checks on `carrymyparcel.co.zw`, `carrymyparcel.zw`, `carrymyparcelzw.co.zw`, and `carrymyparcel.africa` all returned `ENOTFOUND` (likely available — confirm & register via a ZISPA-accredited `.co.zw` registrar). Then verify SPF/DKIM in Resend to switch `EMAIL_FROM` to `no-reply@carrymyparcel.co.zw`, and map `carrymyparcel.co.zw`, `app.`, `admin.`, `api.` through Azure Front Door.
+2. **GitHub Actions Secrets:** Add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and `NEXT_PUBLIC_*` values in GitHub repository settings and configure manual reviewer approval on the `production` environment.
+3. **Africa's Talking Sender ID & Balance:** Apply for `CMPZW` alphanumeric sender ID approval and top up SMS wallet.
+4. **App Store Submissions:** Enroll in **Google Play Console** (\$25 one-time) and **Apple Developer Program** (\$99/year); test branded staging APK on physical Android devices (including background GPS with screen locked); submit production `.aab` / `.ipa`.
+5. **Phase 8 Legal, Regulatory, Insurance & Live Zimbabwe Payments Sign-Off (`docs/EXTERNAL_SERVICES_AND_COMPLIANCE.md`):**
+   - POTRAZ courier/postal licensing determination.
+   - Zimbabwe Cyber & Data Protection Act compliance & data controller registration.
+   - Goods-in-Transit (GIT) insurance coverage.
+   - Live merchant onboarding for EcoCash, OneMoney, InnBucks (subject to API availability), and Visa/Mastercard / Paynow ZW with RBZ-compliant settlement (no unauthorized escrow) before flipping `ENABLE_LIVE_PAYMENTS=true`.
+   - ZIMRA tax/VAT setup and legal review of published Terms, Privacy, Refund, and Restricted Goods policies.
+6. **Production Environment (`rg-cmpzw-production`):** Provision via `infrastructure/terraform/environments/production.tfvars` (`enable_front_door=true`, `GP_Standard_D2s_v3` PostgreSQL with 35-day geo-redundant backups + tested restore drill, HA `Balanced_B1` Managed Redis).
+
+---
+
+## 7. Estimated Recurring Cloud Costs
+
+- **Active Azure Staging (`southafricanorth`, Front Door off):** **~\$55 – \$75 / month USD** (`B_Standard_B1ms` PG ~\$16, `Balanced_B0` Managed Redis ~\$12, ACR Basic ~\$5, 3 Container Apps ~\$20–\$35, Storage/KV/Logs ~\$3–\$5).
+- **Controlled Production Pilot (Staging + Production with Front Door WAF, HA Redis, GP PostgreSQL, Maps, ZW SMS, EAS):** **~\$345 – \$904 / month USD**.
+- **National Growth Scale (10,000+ parcels/mo):** **~\$1,400 – \$2,800 / month USD** plus payment gateway transaction fees.
