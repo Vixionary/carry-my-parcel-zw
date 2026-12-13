@@ -5,9 +5,12 @@
     "scheme": "carrymyparcelzw",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "backgroundColor": "#0B6E4F"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "bundleIdentifier": "zw.co.carrymyparcel.app",
@@ -24,7 +27,8 @@
     "android": {
       "package": "zw.co.carrymyparcel.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0B6E4F"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
       },
       "config": {
         "googleMaps": {

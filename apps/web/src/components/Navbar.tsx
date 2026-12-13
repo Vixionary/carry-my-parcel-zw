@@ -26,20 +26,19 @@ export function Navbar() {
         }}
       >
         <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span
+          <img
+            src="/logo.png"
+            alt="Carry My Parcel ZW logo"
+            width={42}
+            height={42}
             style={{
-              width: 38,
-              height: 38,
+              width: 42,
+              height: 42,
               borderRadius: 10,
-              background: 'var(--brand-emerald)',
-              color: '#fff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              objectFit: 'contain',
+              display: 'block',
             }}
-          >
-            <Package size={20} />
-          </span>
+          />
           <div>
             <div style={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '-0.02em' }}>
               Carry My Parcel <span style={{ color: 'var(--brand-emerald)' }}>ZW</span>
